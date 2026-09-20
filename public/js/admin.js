@@ -105,6 +105,7 @@
   const blockForm = document.getElementById('blockForm');
   const blockDate = document.getElementById('blockDate');
   const blockTime = document.getElementById('blockTime');
+  const blockEndTime = document.getElementById('blockEndTime');
   const blockReason = document.getElementById('blockReason');
   const blockError = document.getElementById('blockError');
   const blockedWrap = document.getElementById('blockedWrap');
@@ -135,9 +136,12 @@
 
     rows.forEach((b) => {
       const tr = document.createElement('tr');
+      let timeLabel = 'cały dzień';
+      if (b.time && b.end_time) timeLabel = `${b.time} – ${b.end_time}`;
+      else if (b.time) timeLabel = b.time;
       tr.innerHTML = `
         <td>${b.date}</td>
-        <td>${b.time || 'cały dzień'}</td>
+        <td>${timeLabel}</td>
         <td>${escapeHtml(b.reason || '—')}</td>
         <td><button class="cancel-link" data-id="${b.id}">Odblokuj</button></td>
       `;
@@ -170,11 +174,22 @@
     const payload = {
       date: blockDate.value,
       time: blockTime.value || null,
+      endTime: blockEndTime.value || null,
       reason: blockReason.value.trim() || null,
     };
 
     if (!payload.date) {
       blockError.textContent = 'Podaj datę.';
+      blockError.style.display = 'block';
+      return;
+    }
+    if (payload.endTime && !payload.time) {
+      blockError.textContent = 'Jeśli podajesz godzinę "do", musisz też podać godzinę "od".';
+      blockError.style.display = 'block';
+      return;
+    }
+    if (payload.time && payload.endTime && payload.endTime <= payload.time) {
+      blockError.textContent = 'Godzina "do" musi być późniejsza niż "od".';
       blockError.style.display = 'block';
       return;
     }

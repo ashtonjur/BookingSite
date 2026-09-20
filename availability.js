@@ -14,7 +14,7 @@ function getConfig() {
     durationOptions: (process.env.DURATION_OPTIONS_MIN || '60,90').split(',').map(Number),
     windowDays: parseInt(process.env.BOOKING_WINDOW_DAYS || '30', 10),
     minNoticeHours: parseInt(process.env.MIN_NOTICE_HOURS || '12', 10),
-    locationBufferMin: parseInt(process.env.LOCATION_SWITCH_BUFFER_MIN || '60', 10),
+    locationBufferMin: parseInt(process.env.LOCATION_SWITCH_BUFFER_MIN || '30', 10),
   };
 }
 
@@ -65,6 +65,7 @@ function isDateBlocked(dateISO) {
   return !!row;
 }
 
+// Jesli dzien jest ograniczony do jednej lokalizacji, zwraca jej id ('1' lub '2'), inaczej null
 function getDayLocationLock(dateISO) {
   const row = db.prepare(`SELECT location FROM day_location_locks WHERE date = ?`).get(dateISO);
   return row ? row.location : null;
@@ -86,15 +87,21 @@ function getLocalBookingIntervals(dateISO, cfg) {
 
 function getBlockedIntervals(dateISO, cfg) {
   const rows = db.prepare(
-    `SELECT time FROM blocked_slots WHERE date = ? AND time IS NOT NULL`
+    `SELECT time, end_time FROM blocked_slots WHERE date = ? AND time IS NOT NULL`
   ).all(dateISO);
   return rows.map((r) => {
     const start = DateTime.fromISO(`${dateISO}T${r.time}`, { zone: cfg.timezone });
+    if (r.end_time) {
+      const end = DateTime.fromISO(`${dateISO}T${r.end_time}`, { zone: cfg.timezone });
+      return { start: start.toJSDate(), end: end.toJSDate() };
+    }
+    // stare wpisy bez end_time - blokuja pojedyncze okno o dlugosci slotStep (zachowanie wsteczne)
     return { start: start.toJSDate(), end: start.plus({ minutes: cfg.slotStep }).toJSDate() };
   });
 }
 
-
+// Buduje pelna liste zajetych przedzialow dla danego dnia i lokalizacji, wliczajac
+// bufor czasu dojazdu wokol rezerwacji w INNEJ lokalizacji
 function buildBusyIntervals(dateISO, cfg, googleBusy, location) {
   const localBookings = getLocalBookingIntervals(dateISO, cfg);
   const blocked = getBlockedIntervals(dateISO, cfg);

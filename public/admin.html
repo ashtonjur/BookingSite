@@ -31,7 +31,7 @@
   <div class="card" style="margin-top: 24px;">
     <h3>Zablokowane terminy</h3>
     <p class="sub" style="color: var(--ink-soft); font-size: 0.9rem; margin-bottom: 16px;">
-      Zablokuj konkretną godzinę albo cały dzień, żeby klienci nie mogli tam rezerwować.
+      Zablokuj zakres godzin, pojedynczą godzinę albo cały dzień, żeby klienci nie mogli tam rezerwować.
     </p>
 
     <form id="blockForm" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;">
@@ -40,8 +40,12 @@
         <input type="date" id="blockDate" required />
       </div>
       <div class="field" style="margin-bottom:0;">
-        <label for="blockTime">Godzina (puste = cały dzień)</label>
+        <label for="blockTime">Od godziny (puste = cały dzień)</label>
         <input type="time" id="blockTime" />
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label for="blockEndTime">Do godziny (opcjonalnie)</label>
+        <input type="time" id="blockEndTime" />
       </div>
       <div class="field" style="margin-bottom:0; flex:1; min-width:160px;">
         <label for="blockReason">Powód (opcjonalnie)</label>

@@ -182,7 +182,7 @@ router.post('/bookings/:id/cancel', express.json(), async (req, res) => {
 
 router.get('/blocked', (req, res) => {
   const rows = db.prepare(`
-    SELECT id, date, time, reason, created_at
+    SELECT id, date, time, end_time, reason, created_at
     FROM blocked_slots
     ORDER BY date ASC, (time IS NULL) DESC, time ASC
   `).all();
@@ -190,7 +190,7 @@ router.get('/blocked', (req, res) => {
 });
 
 router.post('/blocked', express.json(), (req, res) => {
-  const { date, time, reason } = req.body || {};
+  const { date, time, endTime, reason } = req.body || {};
 
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     return res.status(400).json({ error: 'invalid_date' });
@@ -198,12 +198,21 @@ router.post('/blocked', express.json(), (req, res) => {
   if (time && !/^\d{2}:\d{2}$/.test(time)) {
     return res.status(400).json({ error: 'invalid_time' });
   }
+  if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) {
+    return res.status(400).json({ error: 'invalid_end_time' });
+  }
+  if (endTime && !time) {
+    return res.status(400).json({ error: 'end_time_without_start' });
+  }
+  if (time && endTime && endTime <= time) {
+    return res.status(400).json({ error: 'end_time_before_start' });
+  }
 
   const id = nanoid(10);
   db.prepare(`
-    INSERT INTO blocked_slots (id, date, time, reason)
-    VALUES (?, ?, ?, ?)
-  `).run(id, date, time || null, reason || null);
+    INSERT INTO blocked_slots (id, date, time, end_time, reason)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(id, date, time || null, endTime || null, reason || null);
 
   res.json({ ok: true, id });
 });
