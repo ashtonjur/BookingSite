@@ -38,11 +38,17 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS blocked_slots (
     id TEXT PRIMARY KEY,
     date TEXT NOT NULL,        -- YYYY-MM-DD
-    time TEXT,                 -- HH:MM, NULL = caly dzien zablokowany
+    time TEXT,                 -- HH:MM (poczatek), NULL = caly dzien zablokowany
+    end_time TEXT,             -- HH:MM (koniec zakresu), NULL = blokada pojedynczego slotu "time"
     reason TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
+
+try {
+  db.exec(`ALTER TABLE blocked_slots ADD COLUMN end_time TEXT;`);
+} catch (e) {
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS day_location_locks (
