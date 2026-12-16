@@ -5,6 +5,7 @@ const { DateTime } = require('luxon');
 const db = require('../db');
 const google = require('../google');
 const availability = require('../availability');
+const sms = require('../sms');
 
 const router = express.Router();
 
@@ -138,6 +139,17 @@ router.post('/book', express.json(), async (req, res) => {
       INSERT INTO bookings (id, date, time, duration_min, name, phone, location, note, google_event_id, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
     `).run(id, date, time, durationMin, name, phone, location, note || null, eventId);
+
+    try {
+      await sms.sendBookingConfirmation({
+        phone,
+        date,
+        time,
+        location: locationName,
+      });
+    } catch (smsErr) {
+      console.error('Blad wysylki SMS:', smsErr.message);
+    }
 
     res.json({
       ok: true,
