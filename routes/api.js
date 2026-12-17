@@ -5,7 +5,7 @@ const { DateTime } = require('luxon');
 const db = require('../db');
 const google = require('../google');
 const availability = require('../availability');
-const sms = require('../sms');
+const mailer = require('../mailer');
 
 const router = express.Router();
 
@@ -93,9 +93,9 @@ router.post('/book', express.json(), async (req, res) => {
     if (!google.isConnected()) {
       return res.status(409).json({ error: 'not_connected' });
     }
-    const { date, time, name, phone, location, note, duration } = req.body || {};
+    const { date, time, name, phone, email, location, note, duration } = req.body || {};
 
-    if (!date || !time || !name || !phone || !location || !duration) {
+    if (!date || !time || !name || !phone || !email || !location || !duration) {
       return res.status(400).json({ error: 'missing_fields' });
     }
     if (!LOCATION_NAMES[location]) {
@@ -105,6 +105,10 @@ router.post('/book', express.json(), async (req, res) => {
     const phoneOk = /^\+?[\d\s-]{9,20}$/.test(phone) && digitsOnly.length >= 9;
     if (!phoneOk) {
       return res.status(400).json({ error: 'invalid_phone' });
+    }
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
+    if (!emailOk) {
+      return res.status(400).json({ error: 'invalid_email' });
     }
 
     const cfg = availability.getConfig();
@@ -122,8 +126,14 @@ router.post('/book', express.json(), async (req, res) => {
     const startDT = match;
     const endDT = startDT.plus({ minutes: durationMin });
 
+    const cleanEmail = String(email).trim();
     const locationName = LOCATION_NAMES[location];
-    const descriptionLines = [`Telefon: ${phone}`, `Lokalizacja: ${locationName}`, `Czas trwania: ${durationMin} min`];
+    const descriptionLines = [
+      `Telefon: ${phone}`,
+      `Email: ${cleanEmail}`,
+      `Lokalizacja: ${locationName}`,
+      `Czas trwania: ${durationMin} min`,
+    ];
     if (note) descriptionLines.push(`Notatka klienta: ${note}`);
 
     const eventId = await google.createEvent({
@@ -136,24 +146,26 @@ router.post('/book', express.json(), async (req, res) => {
 
     const id = nanoid(10);
     db.prepare(`
-      INSERT INTO bookings (id, date, time, duration_min, name, phone, location, note, google_event_id, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
-    `).run(id, date, time, durationMin, name, phone, location, note || null, eventId);
+      INSERT INTO bookings (id, date, time, duration_min, name, phone, email, location, note, google_event_id, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed')
+    `).run(id, date, time, durationMin, name, phone, cleanEmail, location, note || null, eventId);
 
     try {
-      await sms.sendBookingConfirmation({
-        phone,
+      await mailer.sendBookingConfirmation({
+        email: cleanEmail,
+        name,
         date,
         time,
+        durationMin,
         location: locationName,
       });
-    } catch (smsErr) {
-      console.error('Blad wysylki SMS:', smsErr.message);
+    } catch (mailErr) {
+      console.error('Blad wysylki email:', mailErr.message);
     }
 
     res.json({
       ok: true,
-      booking: { id, date, time, name, phone, location: locationName, duration: durationMin },
+      booking: { id, date, time, name, phone, email: cleanEmail, location: locationName, duration: durationMin },
     });
   } catch (err) {
     console.error(err);
@@ -163,7 +175,7 @@ router.post('/book', express.json(), async (req, res) => {
 
 router.get('/bookings', (req, res) => {
   const rows = db.prepare(`
-    SELECT id, date, time, duration_min, name, phone, location, note, status, created_at
+    SELECT id, date, time, duration_min, name, phone, email, location, note, status, created_at
     FROM bookings
     WHERE status = 'confirmed'
     ORDER BY date ASC, time ASC

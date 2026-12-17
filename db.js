@@ -21,25 +21,31 @@ db.exec(`
 db.exec(`
   CREATE TABLE IF NOT EXISTS bookings (
     id TEXT PRIMARY KEY,
-    date TEXT NOT NULL,        -- YYYY-MM-DD
-    time TEXT NOT NULL,        -- HH:MM
+    date TEXT NOT NULL,
+    time TEXT NOT NULL,
     duration_min INTEGER NOT NULL,
     name TEXT NOT NULL,
     phone TEXT NOT NULL,
+    email TEXT,
     location TEXT NOT NULL,
     note TEXT,
     google_event_id TEXT,
-    status TEXT NOT NULL DEFAULT 'confirmed', -- confirmed | cancelled
+    status TEXT NOT NULL DEFAULT 'confirmed',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
 
+try {
+  db.exec(`ALTER TABLE bookings ADD COLUMN email TEXT;`);
+} catch (e) {
+}
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS blocked_slots (
     id TEXT PRIMARY KEY,
-    date TEXT NOT NULL,        -- YYYY-MM-DD
-    time TEXT,                 -- HH:MM (poczatek), NULL = caly dzien zablokowany
-    end_time TEXT,             -- HH:MM (koniec zakresu), NULL = blokada pojedynczego slotu "time"
+    date TEXT NOT NULL,
+    time TEXT,
+    end_time TEXT,
     reason TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
@@ -53,8 +59,8 @@ try {
 db.exec(`
   CREATE TABLE IF NOT EXISTS day_location_locks (
     id TEXT PRIMARY KEY,
-    date TEXT NOT NULL UNIQUE, -- YYYY-MM-DD
-    location TEXT NOT NULL,    -- '1' lub '2' - jedyna dostepna lokalizacja tego dnia
+    date TEXT NOT NULL UNIQUE,
+    location TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);

@@ -18,7 +18,6 @@ function createOAuthClient() {
 function getAuthUrl() {
   const client = createOAuthClient();
   return client.generateAuthUrl({
-    access_type: 'offline', // wazne: zeby dostac refresh_token
     prompt: 'consent',      // wymusza ponowne wydanie refresh_token
     scope: SCOPES,
   });
