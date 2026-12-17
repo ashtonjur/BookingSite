@@ -263,6 +263,7 @@
       duration: selectedDuration,
       name: document.getElementById('name').value.trim(),
       phone: document.getElementById('phone').value.trim(),
+      email: document.getElementById('email').value.trim(),
       location: selectedLocation,
       note: document.getElementById('note').value.trim(),
     };
@@ -284,6 +285,9 @@
         } else if (data.error === 'invalid_phone') {
           formError.textContent = 'Podaj poprawny numer telefonu (min. 9 cyfr).';
           formError.style.display = 'block';
+        } else if (data.error === 'invalid_email') {
+          formError.textContent = 'Podaj poprawny adres e-mail.';
+          formError.style.display = 'block';
         } else if (data.error === 'missing_fields') {
           formError.textContent = 'Wypełnij wszystkie wymagane pola.';
           formError.style.display = 'block';
@@ -298,7 +302,7 @@
       slotsSection.style.display = 'none';
       confirmBox.style.display = 'block';
       confirmText.textContent =
-        `${payload.name}, do zobaczenia ${selectedDate} o ${selectedTime} (${formatDuration(selectedDuration)}, ${data.booking.location}). Zarezerwowaliśmy termin na numer ${payload.phone}.`;
+        `${payload.name}, do zobaczenia ${selectedDate} o ${selectedTime} (${formatDuration(selectedDuration)}, ${data.booking.location}). Zarezerwowaliśmy termin na numer ${payload.phone} i wysłaliśmy potwierdzenie na ${payload.email}.`;
 
       await loadMonth();
     } catch (err) {
