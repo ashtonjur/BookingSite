@@ -1,31 +1,46 @@
-const nodemailer = require('nodemailer');
-
-function getTransporter() {
-  const user = process.env.GMAIL_USER;
-  const pass = process.env.GMAIL_APP_PASSWORD;
-  if (!user || !pass) {
-    throw new Error('Brak GMAIL_USER lub GMAIL_APP_PASSWORD w zmiennych srodowiskowych');
-  }
-  return nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user, pass },
-  });
-}
-
 async function sendBookingConfirmation({ email, name, date, time, durationMin, location }) {
-  if (!email) return null;
+  const apiKey = process.env.BREVO_API_KEY;
+  const senderEmail = process.env.SENDER_EMAIL;
 
-  const transporter = getTransporter();
-  const info = await transporter.sendMail({
-    from: `"Rezerwacje" <${process.env.GMAIL_USER}>`,
-    to: email,
-    subject: `Potwierdzenie rezerwacji: ${date} o ${time}`,
-    text: `Czesc ${name},\n\nTwoja rezerwacja zostala potwierdzona.\n\nTermin: ${date} o godz. ${time}\nCzas trwania: ${durationMin} min\nLokalizacja: ${location}\n\nDo zobaczenia!`,
+  if (!apiKey || !senderEmail) {
+    throw new Error('Brak BREVO_API_KEY lub SENDER_EMAIL w zmiennych srodowiskowych');
+  }
+
+  const subject = `Potwierdzenie rezerwacji: ${date} o ${time}`;
+  const textContent = [
+    `Cześć ${name},`,
+    '',
+    'Twoja rezerwacja została potwierdzona:',
+    `Data: ${date}`,
+    `Godzina: ${time}`,
+    `Czas trwania: ${durationMin} min`,
+    `Lokalizacja: ${location}`,
+    '',
+    'Odwołanie wizyty możliwe do 24h przed spotkaniem pod numerem: 535 544 298.',
+    'Do zobaczenia!'
+  ].join('\n');
+
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'accept': 'application/json',
+      'api-key': apiKey,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({
+      sender: { name: 'Rezerwacje', email: senderEmail },
+      to: [{ email, name }],
+      subject,
+      textContent
+    })
   });
 
-  return info.messageId;
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Blad Brevo (${res.status}): ${errText}`);
+  }
+
+  return true;
 }
 
-module.exports = {
-  sendBookingConfirmation,
-};
+module.exports = { sendBookingConfirmation };
